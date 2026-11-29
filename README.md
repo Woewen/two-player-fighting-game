@@ -1,8 +1,8 @@
 # Ember Clash — a two-player fighting game
 
-[![make.fun](https://make.fun/badge/competition/best-two-player-fighting-game-20261129-1200.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200)
-[![owner](https://make.fun/badge/owner/Woewen.svg)](https://github.com/Woewen)
-[![repo](https://make.fun/badge/repo/Woewen/two-player-fighting-game.svg)](https://github.com/Woewen/two-player-fighting-game)
+[![make.fun · best-two-player-fighting-game-20261129-1200](https://make.fun/badge/best-two-player-fighting-game-20261129-1200.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
+[![rank](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/Woewen/two-player-fighting-game/rank.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
+[![reward](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/Woewen/two-player-fighting-game/reward.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 
 **Ember Clash** is an original 2D fighting game that runs offline in a desktop
 browser. Fire monk **Ash** meets frost warden **Glacier** on a torch-lit
