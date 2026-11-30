@@ -1,29 +1,64 @@
 // fighter.js — one combatant: body, state machine and moves.
-// Ember Clash is an original game; Ash and Glacier are original characters.
+// Ember Clash is an original game. Ash, Glacier, Volt and Terra are
+// original characters, each with a weapon, a stat line and a special.
 
 export const MOVES = {
-  punch:   { key: 'punch',   range: 82,  dmg: 6,  startup: 4,  active: 4,  recover: 9,  meter: 8,  hitstop: 4, push: 3, lunge: 3 },
-  kick:    { key: 'kick',    range: 118, dmg: 9,  startup: 8,  active: 5,  recover: 15, meter: 12, hitstop: 6, push: 6, lunge: 5 },
+  punch:   { key: 'punch',   range: 86,  dmg: 6,  startup: 4,  active: 4,  recover: 9,  meter: 8,  hitstop: 4, push: 3, lunge: 3 },
+  kick:    { key: 'kick',    range: 122, dmg: 9,  startup: 8,  active: 5,  recover: 15, meter: 12, hitstop: 6, push: 6, lunge: 5 },
   special: { key: 'special', range: 0,   dmg: 12, startup: 12, active: 1,  recover: 20, meter: -50, hitstop: 8, push: 7, projectile: true },
 };
 
+// stats: speed / range / power / health / energy, each 1..5 dots.
 export const CHARACTERS = {
   ash: {
-    id: 'ash', name: 'ASH', title: 'The Ember Monk',
+    id: 'ash', name: 'ASH', title: 'The Ember Monk', element: 'FIRE',
     skin: '#e8b48a', cloth: '#d94f1e', clothDark: '#8f2f0e', trim: '#ffb347',
     accent: '#ff7a1a', sash: '#ffd23f', hair: '#2b1a12',
-    specialColor: '#ff8c1a', specialName: 'Ember Wave',
+    specialColor: '#ff8c1a', specialName: 'Ember Wave', specialKind: 'wave',
+    weapon: 'staff', projSpeed: 11, projRadius: 16,
+    maxHp: 100, walkSpeed: 3.4, powerMult: 1.0,
+    stats: { speed: 3, range: 3, power: 3, health: 3, energy: 3 },
+    pros: 'Balanced in every way', cons: 'No single standout strength',
+    blurb: 'Fast punches, burning wave',
   },
   glacier: {
-    id: 'glacier', name: 'GLACIER', title: 'The Frost Warden',
+    id: 'glacier', name: 'GLACIER', title: 'The Frost Warden', element: 'FROST',
     skin: '#cfe3ea', cloth: '#2e6fb0', clothDark: '#16385e', trim: '#9fd8ff',
     accent: '#4fc3ff', sash: '#dfefff', hair: '#e8f4ff',
-    specialColor: '#6fd2ff', specialName: 'Frost Lance',
+    specialColor: '#6fd2ff', specialName: 'Frost Lance', specialKind: 'lance',
+    weapon: 'spear', projSpeed: 12, projRadius: 15,
+    maxHp: 100, walkSpeed: 3.0, powerMult: 1.15,
+    stats: { speed: 2, range: 4, power: 4, health: 3, energy: 3 },
+    pros: 'Long reach, heavy hits', cons: 'Slow on his feet',
+    blurb: 'Heavy kicks, freezing lance',
+  },
+  volt: {
+    id: 'volt', name: 'VOLT', title: 'The Storm Brawler', element: 'STORM',
+    skin: '#d9a06a', cloth: '#5b3fa8', clothDark: '#33205e', trim: '#ffe14d',
+    accent: '#ffe14d', sash: '#b7ff5e', hair: '#1c1030',
+    specialColor: '#ffe14d', specialName: 'Thunder Rush', specialKind: 'bolt',
+    weapon: 'gauntlets', projSpeed: 15, projRadius: 14,
+    maxHp: 90, walkSpeed: 4.2, powerMult: 0.9,
+    stats: { speed: 5, range: 2, power: 3, health: 2, energy: 4 },
+    pros: 'Fastest fighter alive', cons: 'Fragile — low health',
+    blurb: 'Blinding speed, shocking rush',
+  },
+  terra: {
+    id: 'terra', name: 'TERRA', title: 'The Earth Guardian', element: 'EARTH',
+    skin: '#c99b6f', cloth: '#5e7a3a', clothDark: '#33471e', trim: '#e8d27a',
+    accent: '#a8d94d', sash: '#e8d27a', hair: '#241a10',
+    specialColor: '#c98a3d', specialName: 'Quake Boulder', specialKind: 'boulder',
+    weapon: 'hammer', projSpeed: 8, projRadius: 22,
+    maxHp: 120, walkSpeed: 2.8, powerMult: 1.25,
+    stats: { speed: 2, range: 3, power: 5, health: 5, energy: 2 },
+    pros: 'Huge health, crushing power', cons: 'Slowest walk speed',
+    blurb: 'Unbreakable guard, crushing boulder',
   },
 };
 
+export const ROSTER = ['ash', 'glacier', 'volt', 'terra'];
+
 export const GROUND_Y = 648;
-export const WALK_SPEED = 3.4;
 export const JUMP_V = -14.5;
 export const GRAVITY = 0.75;
 
@@ -36,8 +71,10 @@ export class Fighter {
     this.vx = 0;
     this.vy = 0;
     this.facing = facing; // 1 faces right, -1 faces left
-    this.hp = 100;
+    this.hp = def.maxHp;
+    this.maxHp = def.maxHp;
     this.meter = 25;
+    this.guard = 100; // block stamina; 0 means the next block breaks
     this.rounds = 0;
     this.state = 'idle'; // idle|walk|jump|crouch|attack|block|hit|ko|win|intro
     this.stateT = 0;
@@ -47,16 +84,18 @@ export class Fighter {
     this.walkPhase = 0;
     this.hitFlash = 0;
     this.ko = false;
+    this.crushed = false; // set when a block just broke (guard crush)
   }
 
-  get halfW() { return this.state === 'crouch' ? 30 : 26; }
-  get height() { return this.state === 'crouch' ? 108 : 172; }
+  get halfW() { return this.state === 'crouch' ? 32 : 30; }
+  get height() { return this.state === 'crouch' ? 128 : 200; }
 
   reset(x, facing) {
     this.x = x; this.y = GROUND_Y; this.vx = 0; this.vy = 0;
-    this.facing = facing; this.hp = 100; this.meter = 25;
+    this.facing = facing; this.hp = this.maxHp; this.meter = 25; this.guard = 100;
     this.state = 'intro'; this.stateT = 0; this.attack = null;
     this.blocking = false; this.onGround = true; this.ko = false; this.hitFlash = 0;
+    this.crushed = false;
   }
 
   busy() {
@@ -75,10 +114,31 @@ export class Fighter {
     return true;
   }
 
-  takeHit(dmg, push, fromX) {
+  takeHit(dmg, push, fromX, moveKey) {
     if (this.ko) return 0;
     const blocked = this.blocking && this.onGround && Math.sign(fromX - this.x) === this.facing;
     if (blocked) {
+      // Blocking drains guard stamina; an empty guard breaks.
+      const drain = moveKey === 'special' ? 55 : moveKey === 'kick' ? 40 : 30;
+      this.guard -= drain;
+      if (this.guard <= 0) {
+        this.guard = 40;
+        this.crushed = true;
+        this.state = 'hit';
+        this.stateT = -18; // staggered for 30 frames
+        this.attack = null;
+        this.hp = Math.max(0, this.hp - 2);
+        this.vx = (this.x < fromX ? -1 : 1) * push;
+        this.hitFlash = 8;
+        if (this.hp <= 0) {
+          this.ko = true;
+          this.state = 'ko';
+          this.stateT = 0;
+          this.vy = -6;
+          this.onGround = false;
+        }
+        return 2;
+      }
       this.hp = Math.max(0, this.hp - 1);
       this.meter = Math.min(100, this.meter + 6);
       this.vx = (this.x < fromX ? -1 : 1) * push * 0.4;
@@ -105,6 +165,8 @@ export class Fighter {
   update(intent, opponent, game) {
     this.stateT++;
     if (this.hitFlash > 0) this.hitFlash--;
+    // Guard stamina slowly comes back while not blocking.
+    if (!this.blocking && this.guard < 100) this.guard = Math.min(100, this.guard + 0.25);
     if (this.state === 'ko' || this.state === 'win') {
       this.applyPhysics();
       return;
@@ -143,7 +205,7 @@ export class Fighter {
       } else if (left || right) {
         this.state = 'walk';
         this.walkPhase += 0.35;
-        this.vx = (left ? -WALK_SPEED : 0) + (right ? WALK_SPEED : 0);
+        this.vx = (left ? -this.def.walkSpeed : 0) + (right ? this.def.walkSpeed : 0);
       } else {
         this.state = 'idle';
         this.vx = 0;

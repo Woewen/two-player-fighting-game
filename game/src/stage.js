@@ -25,6 +25,19 @@ export class Stage {
       });
     }
     this.torchX = [150, 420, 860, 1130];
+    // Pale snow motes drifting down on the frost side of the ridge.
+    this.snow = [];
+    for (let i = 0; i < 34; i++) {
+      this.snow.push({
+        x: 640 + this.rng() * 640, y: this.rng() * 640, s: 1 + this.rng() * 2,
+        fall: 0.4 + this.rng() * 0.9, sway: this.rng() * Math.PI * 2,
+      });
+    }
+    // Foreground rocks and grass tufts, silhouetted at the frame's edge.
+    this.rocks = [];
+    for (let i = 0; i < 8; i++) {
+      this.rocks.push({ x: this.rng() * 1280, w: 60 + this.rng() * 90, h: 14 + this.rng() * 26 });
+    }
   }
 
   update(frame) {
@@ -32,6 +45,11 @@ export class Stage {
       e.y -= e.drift;
       e.x += Math.sin(frame / 40 + e.sway) * 0.4;
       if (e.y < -10) { e.y = 710; e.x = this.rng() * 1280; }
+    }
+    for (const s of this.snow) {
+      s.y += s.fall;
+      s.x += Math.sin(frame / 55 + s.sway) * 0.5;
+      if (s.y > 660) { s.y = -10; s.x = 640 + this.rng() * 640; }
     }
   }
 
@@ -66,6 +84,26 @@ export class Stage {
     ctx.fillRect(612, 482, 10, 70);
     ctx.fillRect(658, 482, 10, 70);
     ctx.fillRect(596, 552, 88, 10);
+
+    // A string of paper lanterns between two posts, mid-ground.
+    ctx.strokeStyle = 'rgba(20,12,30,0.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(180, 470); ctx.quadraticCurveTo(640, 520, 1100, 470); ctx.stroke();
+    for (let i = 0; i < 7; i++) {
+      const t = i / 6;
+      const lx = 180 + t * 920;
+      const ly = 470 + Math.sin(t * Math.PI) * 22;
+      const glow = ctx.createRadialGradient(lx, ly + 14, 2, lx, ly + 14, 26);
+      glow.addColorStop(0, 'rgba(255,190,90,0.4)');
+      glow.addColorStop(1, 'rgba(255,120,20,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(lx, ly + 14, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = i % 2 === 0 ? '#ff5a3c' : '#ffd23f';
+      ctx.beginPath(); ctx.ellipse(lx, ly + 14, 10, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8f2f0e';
+      ctx.fillRect(lx - 5, ly, 10, 3);
+      ctx.fillRect(lx - 5, ly + 25, 10, 3);
+    }
 
     // Stone floor.
     const floor = ctx.createLinearGradient(0, 648, 0, 800);
@@ -112,6 +150,29 @@ export class Stage {
     for (const e of this.embers) {
       ctx.fillStyle = e.hue < 100 ? 'rgba(255,150,60,0.85)' : 'rgba(150,210,255,0.7)';
       ctx.beginPath(); ctx.arc(e.x, e.y, e.s, 0, Math.PI * 2); ctx.fill();
+    }
+    // Snow motes on the frost side.
+    for (const s of this.snow) {
+      ctx.fillStyle = 'rgba(220,240,255,0.8)';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.s, 0, Math.PI * 2); ctx.fill();
+    }
+    // Foreground rocks and grass, dark against the floor.
+    ctx.fillStyle = 'rgba(12,8,6,0.55)';
+    for (const r of this.rocks) {
+      ctx.beginPath();
+      ctx.ellipse(r.x, 800, r.w, r.h, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(20,30,16,0.8)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 10; i++) {
+      const gx = (i * 137 + 60) % 1280;
+      ctx.beginPath();
+      ctx.moveTo(gx, 800);
+      ctx.quadraticCurveTo(gx + 6, 770, gx + 12, 748);
+      ctx.moveTo(gx + 8, 800);
+      ctx.quadraticCurveTo(gx + 14, 772, gx + 22, 752);
+      ctx.stroke();
     }
   }
 
